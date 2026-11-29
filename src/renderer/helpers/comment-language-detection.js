@@ -17,8 +17,8 @@ export const URL_PATTERN_SOURCE = String.raw`\b(?:https?:\/\/|www\.)[^\s${CJK_CH
 const IGNORED_FOR_DETECTION_PATTERN = new RegExp([
   String.raw`(?:^|\s)@\S+`,
   URL_PATTERN_SOURCE,
-  String.raw`(?<![\p{L}\p{N}_@.])(?:[\p{L}\p{N}-]+\.)+[a-z]{2,}\b(?:\/[^\s${CJK_CHARACTERS}]*)?`,
-  String.raw`(?<![\p{L}\p{N}_])#[\p{L}\p{N}_]+`,
+  String.raw`(?:^|[^\p{L}\p{N}_@.])(?:[\p{L}\p{N}-]+\.)+[a-z]{2,}\b(?:\/[^\s${CJK_CHARACTERS}]*)?`,
+  String.raw`(?:^|[^\p{L}\p{N}_])#[\p{L}\p{N}_]+`,
 ].join('|'), 'gu')
 const LATIN_WORD_PATTERN = /[\p{scx=Latin}\p{M}\p{N}_'’-]*\p{scx=Latin}[\p{scx=Latin}\p{M}\p{N}_'’-]*/gu
 const NON_LATIN_LETTER_PATTERN = /[^\P{L}\p{scx=Latin}]/gu

@@ -165,7 +165,7 @@ export function formatCommentTranslation(translatedText) {
 const PROTECTED_TOKEN_PATTERN = new RegExp([
   URL_PATTERN_SOURCE,
   String.raw`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`,
-  String.raw`(?<![\p{L}\p{N}_])[#@][\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?`,
+  String.raw`[#@][\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_])?`,
 ].join('|'), 'gu')
 // The service keeps numbered placeholders like `{0}` in place, even when it reorders the sentence.
 const PLACEHOLDER_PATTERN = /\{(\d+)\}/g
@@ -188,7 +188,13 @@ export async function translateTextKeepingLayout(text, translate) {
   const protect = !/\{\d+\}/.test(text)
   const sources = lineIndexes.map((index) => {
     const line = lines[index].trim()
-    return protect ? line.replaceAll(PROTECTED_TOKEN_PATTERN, token => `{${tokens.push(token) - 1}}`) : line
+    return protect
+      ? line.replaceAll(PROTECTED_TOKEN_PATTERN, (token, offset, str) => (
+          (token[0] === '#' || token[0] === '@') && offset > 0 && /[\p{L}\p{N}_]/u.test(str[offset - 1])
+            ? token
+            : `{${tokens.push(token) - 1}}`
+        ))
+      : line
   })
 
   const translated = (await translate(sources.join('\n'))).trim()

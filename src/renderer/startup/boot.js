@@ -45,4 +45,27 @@
   // Electron's ready-to-show can wait for deferred scripts. Announce the
   // splash's own frame so the native window need not wait for the main bundle.
   requestAnimationFrame(() => window.ftElectron?.startupSplashReady())
+
+  // Surface startup errors on the splash screen if the main bundle fails to boot
+  // (e.g. on older iOS WebKit engines without remote inspector attached).
+  const reportStartupError = (label, detail) => {
+    const splash = document.getElementById('startup-splash')
+    if (!splash) return
+    let box = document.getElementById('startup-error-log')
+    if (!box) {
+      box = document.createElement('pre')
+      box.id = 'startup-error-log'
+      box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;max-height:40vh;overflow:auto;margin:0;padding:10px;border-radius:8px;background:rgba(0,0,0,0.88);color:#ff8a80;font:12px/1.4 monospace;white-space:pre-wrap;word-break:break-word;z-index:2147483647;'
+      splash.appendChild(box)
+    }
+    box.textContent += `[${label}] ${detail}\n`
+  }
+  window.addEventListener('error', (event) => {
+    const loc = event.filename ? ` (${event.filename.split('/').pop()}:${event.lineno}:${event.colno})` : ''
+    reportStartupError('error', `${event.message || event.error || 'Unknown error'}${loc}`)
+  })
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason
+    reportStartupError('rejection', reason?.stack || reason?.message || String(reason))
+  })
 })()

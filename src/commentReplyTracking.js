@@ -278,7 +278,7 @@ export function findNewReplies(thread, replies, signedInId = '') {
   // The whole handle, which may end a sentence with a period. Handles can
   // contain letters of any script, digits, and `_-.·`.
   const mention = thread.handle
-    ? new RegExp(`(?<![${HANDLE_CHARACTERS}.])${thread.handle.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![${HANDLE_CHARACTERS}]|\\.[${HANDLE_CHARACTERS}])`, 'iu')
+    ? new RegExp(`(?:^|[^${HANDLE_CHARACTERS}.])${thread.handle.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![${HANDLE_CHARACTERS}]|\\.[${HANDLE_CHARACTERS}])`, 'iu')
     : null
   const accountId = thread.accountId ?? thread.channelId
   const seen = new Set(thread.seen)

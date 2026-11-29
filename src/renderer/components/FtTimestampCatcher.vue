@@ -87,8 +87,8 @@ const displayText = computed(() => {
   // So are links that show a label instead of their URL (see `processDescriptionHtml` in `WatchVideoDescription`),
   // so that a video titled `A 10:00 timer` opens that video instead of seeking.
   // Starting only at the beginning of a number keeps long digit runs in remote text from taking quadratic time
-  const timestampHtml = props.inputHtml.replaceAll(/<a\b[^<>]* data-link-icon="[a-z\d]+">(?:<img\b[^<>]*>)?[^<]*<\/a>|<[^<>]*>|(?<!\d)(?:(\d+):)?(\d+):(\d+)/gi, (timestamp, hours, minutes, seconds) => {
-    if (minutes === undefined) {
+  const timestampHtml = props.inputHtml.replaceAll(/<a\b[^<>]* data-link-icon="[a-z\d]+">(?:<img\b[^<>]*>)?[^<]*<\/a>|<[^<>]*>|(?:(\d+):)?(\d+):(\d+)/gi, (timestamp, hours, minutes, seconds, offset, str) => {
+    if (minutes === undefined || (offset > 0 && /\d/.test(str[offset - 1]))) {
       return timestamp
     }
 

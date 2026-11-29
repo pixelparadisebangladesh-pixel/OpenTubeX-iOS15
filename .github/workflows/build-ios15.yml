@@ -59,7 +59,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Verify iOS 15.0 deployment targets
+      - name: Verify iOS 15.0 deployment targets and Safari 15.6 bundle
         shell: bash
         run: |
           set -euo pipefail
@@ -69,6 +69,13 @@ jobs:
           tail -n 10 ios/App/FFmpegKit/Package.swift
           echo "=== project.pbxproj IPHONEOS_DEPLOYMENT_TARGET ==="
           grep -n "IPHONEOS_DEPLOYMENT_TARGET" ios/App/App.xcodeproj/project.pbxproj
+          echo "=== Verify Safari 15.6 CSP & zero lookbehind in web.js ==="
+          grep -q "'unsafe-eval'" dist/capacitor/index.html
+          if grep -Eq '\(\?<[=!]' dist/capacitor/web.js; then
+            echo "ERROR: regex lookbehind found in dist/capacitor/web.js!"
+            exit 1
+          fi
+          echo "Safari 15.6 bundle checks PASSED"
 
       - name: Archive and package iOS 15.0 unsigned IPA
         id: package

@@ -51,8 +51,8 @@ const config = createRendererConfig({
     excludeChunks: ['processTaskWorker']
   },
   templateParameters: isCapacitor
-    ? { startupSplash: getStartupSplash({ stillSplash: process.env.CAPACITOR_PLATFORM !== 'ios' }) }
-    : { selfHosted: isSelfHosted },
+    ? { startupSplash: getStartupSplash({ stillSplash: process.env.CAPACITOR_PLATFORM !== 'ios' }), isIos }
+    : { selfHosted: isSelfHosted, isIos: false },
   copyPatterns: [
     ...(isCapacitor
       ? [getStartupSplash.copyPattern]

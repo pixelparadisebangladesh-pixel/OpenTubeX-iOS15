@@ -17,14 +17,14 @@ const SENSITIVE_KEY = /^(?:authorization|cookies?|set-cookie|password|passphrase
 // Names only start where a run of name characters starts. Starting inside a
 // long hyphenated run would retry the run from every position. Quotes may be
 // escaped by up to three levels of JSON nested in logged strings.
-const SENSITIVE_ASSIGNMENT = /(\\{0,3}["']?)(?<![\w-])(authorization|cookies?|set-cookie|password|passphrase|secret|signature|sig|sapisid|visitor[_-]?(?:data|id)|[\w-]*(?:token|secret|password|api[_-]?key))\1(\s*[:=]\s*)(?:\\{1,3}"[^"]*"|"[^"]*"|'[^']*'|[^\s,;&}\]]+)/gi
+const SENSITIVE_ASSIGNMENT = /(\\{0,3}["']?)(authorization|cookies?|set-cookie|password|passphrase|secret|signature|sig|sapisid|visitor[_-]?(?:data|id)|[\w-]*(?:token|secret|password|api[_-]?key))\1(\s*[:=]\s*)(?:\\{1,3}"[^"]*"|"[^"]*"|'[^']*'|[^\s,;&}\]]+)/gi
 // Brackets are valid URL characters (IPv6 hosts, `filters[]=` queries), so a
 // match only ends at whitespace or quotes and loses unbalanced closers later
 const URL_PATTERN = /\b(?:https?|wss?|file|app|capacitor):\/\/[^\s"'<>]+/gi
 const CLOSING_BRACKETS = { ')': '(', ']': '[', '}': '{' }
-const IPV4_PATTERN = /(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])/g
-const IPV6_PATTERN = /(?<![\w:])(?:(?:[\da-f]{1,4}:){3,7}[\da-f]{1,4}|(?:[\da-f]{1,4}:){1,6}:(?:[\da-f]{1,4}(?::[\da-f]{1,4})*)?|::[\da-f]{1,4}(?::[\da-f]{1,4}){0,6})(?![\w:])/gi
-const EMAIL_PATTERN = /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g
+const IPV4_PATTERN = /(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])/g
+const IPV6_PATTERN = /(?:(?:[\da-f]{1,4}:){3,7}[\da-f]{1,4}|(?:[\da-f]{1,4}:){1,6}:(?:[\da-f]{1,4}(?::[\da-f]{1,4})*)?|::[\da-f]{1,4}(?::[\da-f]{1,4}){0,6})(?![\w:])/gi
+const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g
 // Windows user folders can contain spaces, so a name continues past spaces when the path does
 const HOME_DIRECTORY_PATTERN = /(\/home\/|\/Users\/|[A-Z]:\\{1,2}Users\\{1,2})(?:[^/\\\s"':]+(?: +[^/\\\s"':]+)*(?=[/\\])|[^/\\\s"']+)/gi
 // googlevideo hosts name the CDN node closest to the user
@@ -110,11 +110,15 @@ export function redactDiagnosticText(text) {
     .replaceAll(URL_PATTERN, redactUrl)
     .replaceAll(/\b(authorization|cookie|set-cookie)(\s*:\s*)(?!<redacted>)(?=\S)[^\r\n"]+/gi, `$1$2${REDACTED}`)
     .replaceAll(/\b(bearer|basic)\s+[\w.~+/=-]+/gi, `$1 ${REDACTED}`)
-    .replaceAll(SENSITIVE_ASSIGNMENT, `$1$2$1$3${REDACTED}`)
+    .replaceAll(SENSITIVE_ASSIGNMENT, (match, quote, name, sep, offset, str) => (
+      quote === '' && offset > 0 && /[\w-]/.test(str[offset - 1])
+        ? match
+        : `${quote}${name}${quote}${sep}${REDACTED}`
+    ))
     .replaceAll(GOOGLEVIDEO_NODE_PATTERN, '<node>.googlevideo.com')
-    .replaceAll(EMAIL_PATTERN, '<email>')
-    .replaceAll(IPV4_PATTERN, address => address.startsWith('127.') ? address : '<ip>')
-    .replaceAll(IPV6_PATTERN, address => address === '::1' ? address : '<ip>')
+    .replaceAll(EMAIL_PATTERN, (match, offset, str) => (offset > 0 && /[\w.+-]/.test(str[offset - 1]) ? match : '<email>'))
+    .replaceAll(IPV4_PATTERN, (address, offset, str) => (offset > 0 && /[\d.]/.test(str[offset - 1])) || address.startsWith('127.') ? address : '<ip>')
+    .replaceAll(IPV6_PATTERN, (address, offset, str) => (offset > 0 && /[\w:]/.test(str[offset - 1])) || address === '::1' ? address : '<ip>')
     .replaceAll(HOME_DIRECTORY_PATTERN, '$1<user>')
 }
 

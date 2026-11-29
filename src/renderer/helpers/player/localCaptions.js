@@ -28,7 +28,11 @@ export function normalizeLocalCaptionText(fileName, text) {
       if (line.trim() === '') {
         return ''
       }
-      return line.includes('-->') ? line.replaceAll(/(?<!\d)(\d+:\d{2})\.(\d+)/g, '$1,$2') : line
+      return line.includes('-->')
+        ? line.replaceAll(/(\d+:\d{2})\.(\d+)/g, (match, hm, ms, offset, str) => (
+            offset > 0 && /\d/.test(str[offset - 1]) ? match : `${hm},${ms}`
+          ))
+        : line
     })
     .join('\n')
 }

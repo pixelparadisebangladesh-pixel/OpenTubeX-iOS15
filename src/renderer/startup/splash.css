@@ -9,6 +9,8 @@
   --splash-background: var(--startup-background, var(--splash-default-background));
   --splash-foreground: var(--startup-foreground, var(--splash-default-foreground));
   --splash-primary: var(--startup-primary, var(--splash-default-primary));
+  --splash-container: #381f1c;
+  --splash-on-container: var(--splash-primary);
   --splash-container: color-mix(in srgb, var(--splash-primary) 24%, var(--splash-background));
   --splash-on-container: color-mix(in srgb, var(--splash-primary) 40%, var(--splash-foreground));
   --splash-shape-size: 160px;

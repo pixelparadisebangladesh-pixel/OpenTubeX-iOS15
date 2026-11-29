@@ -146,7 +146,7 @@ export function playlistDownloadPartLimit(payload, args) {
   // Without an index in the file name, entries with the same title would write the same file.
   const outputTemplate = args[args.lastIndexOf('--output') + 1] ?? ''
   // `%%` is a literal percent sign, such as one in a local playlist's title.
-  if (!/(?<!%)(?:%%)*%\((?:playlist_index|autonumber|opentubex_playlist_index)\)/.test(outputTemplate)) return 1
+  if (!/(?:^|[^%])(?:%%)*%\((?:playlist_index|autonumber|opentubex_playlist_index)\)/.test(outputTemplate)) return 1
   const videoIds = Array.isArray(payload.videoIds) ? payload.videoIds : []
   if (videoIds.length > 0) return videoIds.length
   // Without the count, extra processes could find no entry and still hold a slot.

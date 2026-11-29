@@ -38,6 +38,26 @@ if (typeof AbortSignal.timeout !== 'function') {
   }
 }
 
+if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.prototype.throwIfAborted !== 'function') {
+  AbortSignal.prototype.throwIfAborted = function throwIfAborted() {
+    if (this.aborted) {
+      throw this.reason !== undefined ? this.reason : new DOMException('The operation was aborted.', 'AbortError')
+    }
+  }
+}
+
+if (typeof URLSearchParams !== 'undefined' && !('size' in URLSearchParams.prototype)) {
+  Object.defineProperty(URLSearchParams.prototype, 'size', {
+    get() {
+      let count = 0
+      for (const _ of this) count++
+      return count
+    },
+    enumerable: true,
+    configurable: true
+  })
+}
+
 if (typeof Promise.withResolvers !== 'function') {
   Promise.withResolvers = function withResolvers() {
     let resolve
