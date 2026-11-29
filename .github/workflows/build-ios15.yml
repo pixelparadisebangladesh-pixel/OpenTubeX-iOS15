@@ -41,9 +41,10 @@ jobs:
           node-version: 24.x
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d642115 # v6.1.1
-        with:
-          cache: false
+        shell: bash
+        run: |
+          npm install -g pnpm@12.15.0
+          pnpm --version
 
       - name: Setup Python
         uses: actions/setup-python@v5
