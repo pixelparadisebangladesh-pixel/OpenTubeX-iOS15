@@ -123,7 +123,7 @@ jobs:
           ls -lh "$ipa_name"
 
       - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: opentubex-ios15-ipa
           path: ios/${{ steps.package.outputs.ipa_name }}
