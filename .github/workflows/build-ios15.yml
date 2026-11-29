@@ -1,0 +1,145 @@
+name: Build OpenTubeX iOS 15 IPA
+
+on:
+  push:
+    branches: [ main, development, ios15 ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios15:
+    name: Build iOS 15.0 Unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          if [ -d "/Applications/Xcode_26.2.app/Contents/Developer" ]; then
+            export DEVELOPER_DIR="/Applications/Xcode_26.2.app/Contents/Developer"
+          else
+            latest_xcode="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [ -n "$latest_xcode" ]; then
+              export DEVELOPER_DIR="${latest_xcode}/Contents/Developer"
+            fi
+          fi
+          if [ -n "${DEVELOPER_DIR:-}" ]; then
+            echo "DEVELOPER_DIR=${DEVELOPER_DIR}" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d642115 # v6.1.1
+        with:
+          cache: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: pnpm run ci
+
+      - name: Sync iOS web bundle and native dependencies
+        run: pnpm run capacitor:sync:ios
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Verify iOS 15.0 deployment targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "=== CapApp-SPM/Package.swift ==="
+          head -n 10 ios/App/CapApp-SPM/Package.swift
+          echo "=== FFmpegKit/Package.swift ==="
+          tail -n 10 ios/App/FFmpegKit/Package.swift
+          echo "=== project.pbxproj IPHONEOS_DEPLOYMENT_TARGET ==="
+          grep -n "IPHONEOS_DEPLOYMENT_TARGET" ios/App/App.xcodeproj/project.pbxproj
+
+      - name: Archive and package iOS 15.0 unsigned IPA
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(jq --raw-output .version package.json)"
+          ipa_name="opentubex-${version}-ios15-unsigned.ipa"
+          echo "ipa_name=${ipa_name}" >> "$GITHUB_OUTPUT"
+
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath ios/OpenTubeX.xcarchive \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-1}" \
+            CODE_SIGNING_ALLOWED=NO archive
+
+          rm -rf ios/Payload
+          mkdir -p ios/Payload
+          ditto ios/OpenTubeX.xcarchive/Products/Applications/App.app ios/Payload/App.app
+
+          app="ios/Payload/App.app"
+          # Ensure no iOS 17 widget extension is bundled
+          rm -rf "$app/PlugIns"
+          # Ensure MinimumOSVersion in Info.plist is 15.0
+          /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 15.0" "$app/Info.plist" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string 15.0" "$app/Info.plist"
+
+          echo "=== Verify MinimumOSVersion & Mach-O minos ==="
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$app/Info.plist"
+          echo "--- Main App binary ---"
+          otool -l "$app/App" | grep -A 3 "LC_BUILD_VERSION" || true
+          echo "--- Embedded Frameworks ---"
+          for fw in "$app"/Frameworks/*.framework; do
+            [ -d "$fw" ] || continue
+            bin="$fw/$(basename "$fw" .framework)"
+            if [ -f "$bin" ]; then
+              echo "Framework: $(basename "$fw")"
+              otool -l "$bin" | grep -A 3 "LC_BUILD_VERSION" || true
+            fi
+          done
+
+          # Ad-hoc sign inside out with stripped iOS 15-safe entitlements
+          for framework in "$app"/Frameworks/*.framework; do
+            [ -d "$framework" ] || continue
+            codesign --force --sign - "$framework"
+          done
+          codesign --force --sign - --entitlements ios/App/App/App.entitlements "$app"
+
+          cd ios
+          ditto -c -k --keepParent Payload "$ipa_name"
+          ls -lh "$ipa_name"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: opentubex-ios15-ipa
+          path: ios/${{ steps.package.outputs.ipa_name }}
+          retention-days: 30
+
+      - name: Publish to GitHub Release (direct download for iPhone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IPA_PATH: ios/${{ steps.package.outputs.ipa_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="ios15-latest"
+          notes="Experimental iOS 15.0+ backport of OpenTubeX (commit ${GITHUB_SHA::7}). Built without widgets or restricted entitlements, with Safari 15.6 polyfills and native HLS / legacy MP4 playback fallback."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$IPA_PATH" --clobber
+            gh release edit "$tag" --notes "$notes"
+          else
+            gh release create "$tag" "$IPA_PATH" --title "OpenTubeX iOS 15.x (Experimental)" --notes "$notes"
+          fi
